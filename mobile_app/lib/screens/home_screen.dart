@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../models/athlete.dart';
+import '../services/api_service.dart';
+import '../services/session_service.dart';
 import '../widgets/feature_card.dart';
 import '../widgets/sport_card.dart';
+import 'login_screen.dart';
 import 'profile_screen.dart';
 import 'video_upload_screen.dart';
 
@@ -21,25 +24,57 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
 
-  final Athlete _demoAthlete = const Athlete(
-    name: 'Arjun Sharma',
-    sport: 'Cricket',
-    location: 'Jaipur, Rajasthan',
-    performanceScore: 0,
-    assessmentsCompleted: 0,
-  );
+  Athlete? _athlete;
+  bool _isLoadingAthlete = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAthlete();
+  }
+
+  /// Loads the logged-in athlete's own account from the backend.
+  Future<void> _loadAthlete() async {
+    try {
+      final json = await ApiService.getAthleteById(widget.athleteId);
+
+      if (!mounted) return;
+      setState(() {
+        _athlete = Athlete.fromJson(json);
+        _isLoadingAthlete = false;
+      });
+    } on AuthException catch (error) {
+      // Saved session is no longer valid: sign out and ask to login again.
+      await SessionService.clear();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingAthlete = false);
+    }
+  }
 
   void _openAssessment(String sport) {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => VideoUploadScreen(
-        sport: sport,
-        athleteId: widget.athleteId,
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VideoUploadScreen(
+          sport: sport,
+          athleteId: widget.athleteId,
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   void _changeTab(int index) {
     setState(() {
@@ -47,10 +82,33 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     if (index == 2) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => ProfileScreen(athlete: _demoAthlete)),
-      );
+      if (_athlete == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _isLoadingAthlete
+                  ? 'Loading your profile...'
+                  : 'Could not load your profile. Check your connection.',
+            ),
+            action: _isLoadingAthlete
+                ? null
+                : SnackBarAction(
+                    label: 'Retry',
+                    onPressed: () {
+                      setState(() => _isLoadingAthlete = true);
+                      _loadAthlete();
+                    },
+                  ),
+          ),
+        );
+      } else {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ProfileScreen(athlete: _athlete!),
+          ),
+        );
+      }
 
       setState(() {
         _currentIndex = 0;
@@ -90,10 +148,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   borderRadius: BorderRadius.circular(24),
                 ),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    if (_athlete != null) ...[
+                      Text(
+                        'Hi, ${_athlete!.name.split(' ').first}!',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                    const Text(
                       'Discover Your\nSports Potential',
                       style: TextStyle(
                         color: Colors.white,
@@ -102,8 +170,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 1.15,
                       ),
                     ),
-                    SizedBox(height: 12),
-                    Text(
+                    const SizedBox(height: 12),
+                    const Text(
                       'AI-powered sports talent assessment designed to help athletes track and improve their performance.',
                       style: TextStyle(
                         color: Colors.white70,
