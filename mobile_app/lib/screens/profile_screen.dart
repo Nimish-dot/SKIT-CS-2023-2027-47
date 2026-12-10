@@ -1,11 +1,45 @@
 import 'package:flutter/material.dart';
 
 import '../models/athlete.dart';
+import '../services/session_service.dart';
+import 'login_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   final Athlete athlete;
 
   const ProfileScreen({super.key, required this.athlete});
+
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Logout'),
+        content: const Text('Are you sure you want to logout?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await SessionService.clear();
+
+    if (!context.mounted) return;
+
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +66,17 @@ class ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 25),
             _InfoCard(
+              icon: Icons.email_outlined,
+              title: 'Email',
+              value: athlete.email.isEmpty ? '-' : athlete.email,
+            ),
+            if (athlete.age != null)
+              _InfoCard(
+                icon: Icons.cake_outlined,
+                title: 'Age',
+                value: athlete.age.toString(),
+              ),
+            _InfoCard(
               icon: Icons.location_on_outlined,
               title: 'Location',
               value: athlete.location,
@@ -50,6 +95,16 @@ class ProfileScreen extends StatelessWidget {
               icon: Icons.video_library_outlined,
               title: 'Assessments Completed',
               value: athlete.assessmentsCompleted.toString(),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: OutlinedButton.icon(
+                onPressed: () => _confirmLogout(context),
+                icon: const Icon(Icons.logout),
+                label: const Text('Logout'),
+              ),
             ),
           ],
         ),

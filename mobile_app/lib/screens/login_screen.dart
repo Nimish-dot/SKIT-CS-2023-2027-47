@@ -1,6 +1,8 @@
-
 import 'package:flutter/material.dart';
+import '../models/athlete.dart';
 import '../services/api_service.dart';
+import '../services/session_service.dart';
+import '../services/validators.dart';
 import '../widgets/app_text_field.dart';
 import 'register_screen.dart';
 import 'home_screen.dart';
@@ -13,6 +15,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -26,45 +29,40 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
+    if (!_formKey.currentState!.validate()) return;
+
     final email = _emailController.text.trim().toLowerCase();
     final password = _passwordController.text;
-
-    if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter your email and password.'),
-        ),
-      );
-      return;
-    }
 
     setState(() => _isLoading = true);
 
     try {
-      final athletes = await ApiService.getAthletes();
-
-      final matches = athletes.where(
-        (athlete) =>
-            (athlete['email'] as String? ?? '').toLowerCase() ==
-            email,
+      // Authenticate against the backend (email + password).
+      final data = await ApiService.loginAthlete(
+        email: email,
+        password: password,
       );
 
-      if (matches.isEmpty) {
-        throw Exception(
-          'No registered athlete found with this email.',
-        );
+      final athlete = Athlete.fromJson(
+        Map<String, dynamic>.from(data['athlete'] as Map),
+      );
+
+      if (athlete.id.isEmpty) {
+        throw Exception('Login failed. Please try again.');
       }
 
-      final athleteId = matches.first['_id'] as String;
+      // Persist the session so the athlete stays logged in.
+      await SessionService.save(
+        athleteId: athlete.id,
+        token: data['token'] as String?,
+      );
 
       if (!mounted) return;
 
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => HomeScreen(
-            athleteId: athleteId,
-          ),
+          builder: (_) => HomeScreen(athleteId: athlete.id),
         ),
       );
     } catch (error) {
@@ -93,120 +91,128 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 30),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 30),
 
-              const Icon(
-                Icons.sports,
-                size: 70,
-                color: Colors.blue,
-              ),
-
-              const SizedBox(height: 20),
-
-              const Text(
-                'Welcome Back',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
+                const Icon(
+                  Icons.sports,
+                  size: 70,
+                  color: Colors.blue,
                 ),
-              ),
 
-              const SizedBox(height: 8),
+                const SizedBox(height: 20),
 
-              Text(
-                'Login to continue your sports assessment',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.grey.shade600,
+                const Text(
+                  'Welcome Back',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: 35),
+                const SizedBox(height: 8),
 
-              AppTextField(
-                label: 'Email',
-                hint: 'Enter your email',
-                icon: Icons.email_outlined,
-                keyboardType: TextInputType.emailAddress,
-                controller: _emailController,
-              ),
-
-              const SizedBox(height: 18),
-
-              AppTextField(
-                label: 'Password',
-                hint: 'Enter your password',
-                icon: Icons.lock_outline,
-                obscureText: true,
-                controller: _passwordController,
-              ),
-
-              const SizedBox(height: 12),
-
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Password recovery is not implemented yet.',
-                        ),
-                      ),
-                    );
-                  },
-                  child: const Text('Forgot Password?'),
+                Text(
+                  'Login to continue your sports assessment',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: 15),
+                const SizedBox(height: 35),
 
-              SizedBox(
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _login,
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Text(
-                          'Login',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                AppTextField(
+                  label: 'Email',
+                  hint: 'Enter your email',
+                  icon: Icons.email_outlined,
+                  keyboardType: TextInputType.emailAddress,
+                  controller: _emailController,
+                  textInputAction: TextInputAction.next,
+                  validator: Validators.email,
                 ),
-              ),
 
-              const SizedBox(height: 20),
+                const SizedBox(height: 18),
 
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text("Don't have an account? "),
-                  TextButton(
+                AppTextField(
+                  label: 'Password',
+                  hint: 'Enter your password',
+                  icon: Icons.lock_outline,
+                  obscureText: true,
+                  controller: _passwordController,
+                  textInputAction: TextInputAction.done,
+                  validator: Validators.password,
+                  onFieldSubmitted: (_) => _isLoading ? null : _login(),
+                ),
+
+                const SizedBox(height: 12),
+
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
                     onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const RegisterScreen(),
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Password recovery is not implemented yet.',
+                          ),
                         ),
                       );
                     },
-                    child: const Text('Register'),
+                    child: const Text('Forgot Password?'),
                   ),
-                ],
-              ),
-            ],
+                ),
+
+                const SizedBox(height: 15),
+
+                SizedBox(
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _login,
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Text(
+                            'Login',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text("Don't have an account? "),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const RegisterScreen(),
+                          ),
+                        );
+                      },
+                      child: const Text('Register'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

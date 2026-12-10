@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../services/validators.dart';
 import '../widgets/app_text_field.dart';
 import 'login_screen.dart';
 
@@ -67,17 +68,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     try {
       final response = await ApiService.registerAthlete(
-      name: name,
-      email: email,
-      sport: _selectedSport!,
-      location: _locationController.text.trim(),
-      age: ageText.isEmpty ? null : int.parse(ageText),
-    );
+        name: name,
+        email: email,
+        password: _passwordController.text,
+        sport: _selectedSport!,
+        location: _locationController.text.trim(),
+        age: ageText.isEmpty ? null : int.parse(ageText),
+      );
 
-final athlete = response['athlete'] as Map<String, dynamic>;
-final athleteId = athlete['_id'] as String;
+      final athlete = response['athlete'] as Map<String, dynamic>;
+      final athleteId = athlete['_id'] as String;
 
-debugPrint('Registered athlete ID: $athleteId');
+      debugPrint('Registered athlete ID: $athleteId');
 
       if (!mounted) return;
 
@@ -135,6 +137,7 @@ debugPrint('Registered athlete ID: $athleteId');
                   hint: 'Enter your full name',
                   icon: Icons.person_outline,
                   controller: _nameController,
+                  validator: (v) => Validators.requiredField(v, 'Full name'),
                 ),
                 const SizedBox(height: 18),
 
@@ -144,6 +147,7 @@ debugPrint('Registered athlete ID: $athleteId');
                   icon: Icons.email_outlined,
                   keyboardType: TextInputType.emailAddress,
                   controller: _emailController,
+                  validator: Validators.email,
                 ),
                 const SizedBox(height: 18),
 
@@ -195,6 +199,7 @@ debugPrint('Registered athlete ID: $athleteId');
                   icon: Icons.lock_outline,
                   obscureText: true,
                   controller: _passwordController,
+                  validator: Validators.password,
                 ),
                 const SizedBox(height: 25),
 
