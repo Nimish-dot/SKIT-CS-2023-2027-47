@@ -3,6 +3,8 @@ const Athlete = require("../models/athleteModel");
 const {
   validateAthleteRegistration,
   validateLogin,
+  validateProfileUpdate,
+  validatePasswordChange,
 } = require("../validators/athleteValidator");
 const { hashPassword, verifyPassword } = require("../utils/password");
 const { signToken } = require("../utils/token");
@@ -170,9 +172,140 @@ const getAthletes = async (req, res) => {
   }
 };
 
+// PATCH /api/athletes/:id  (own account only, see requireSelf in the routes)
+const updateAthlete = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid athlete ID",
+      });
+    }
+
+    const validation = validateProfileUpdate(req.body);
+
+    if (!validation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: validation.errors[0],
+        errors: validation.errors,
+      });
+    }
+
+    const set = {};
+    const unset = {};
+
+    Object.keys(validation.updates).forEach((field) => {
+      if (validation.updates[field] === null) {
+        unset[field] = 1;
+      } else {
+        set[field] = validation.updates[field];
+      }
+    });
+
+    const update = {};
+    if (Object.keys(set).length > 0) update.$set = set;
+    if (Object.keys(unset).length > 0) update.$unset = unset;
+
+    const athlete = await Athlete.findByIdAndUpdate(id, update, {
+      new: true,
+      runValidators: true,
+    });
+
+    if (!athlete) {
+      return res.status(404).json({
+        success: false,
+        message: "Athlete not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully",
+      athlete,
+    });
+  } catch (error) {
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid profile data",
+      });
+    }
+
+    console.error("Update athlete error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update profile",
+    });
+  }
+};
+
+// POST /api/athletes/:id/password  (own account only)
+const changePassword = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid athlete ID",
+      });
+    }
+
+    const validation = validatePasswordChange(req.body);
+
+    if (!validation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: validation.errors[0],
+        errors: validation.errors,
+      });
+    }
+
+    const athlete = await Athlete.findById(id).select("+passwordHash");
+
+    if (!athlete) {
+      return res.status(404).json({
+        success: false,
+        message: "Athlete not found",
+      });
+    }
+
+    const currentOk = await verifyPassword(
+      req.body.currentPassword,
+      athlete.passwordHash
+    );
+
+    if (!currentOk) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password is incorrect",
+      });
+    }
+
+    athlete.passwordHash = await hashPassword(req.body.newPassword);
+    await athlete.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Password changed successfully",
+    });
+  } catch (error) {
+    console.error("Change password error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to change password",
+    });
+  }
+};
+
 module.exports = {
   registerAthlete,
   loginAthlete,
   getAthleteById,
   getAthletes,
+  updateAthlete,
+  changePassword,
 };

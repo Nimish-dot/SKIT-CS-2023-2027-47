@@ -6,6 +6,8 @@ const performanceSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Assessment',
       required: true,
+      // One performance record per assessment
+      unique: true,
     },
 
     speed: {
@@ -40,6 +42,12 @@ const performanceSchema = new mongoose.Schema(
       type: Number,
       min: 0,
       max: 100,
+    },
+
+    performanceLevel: {
+      type: String,
+      enum: ['', 'Needs Improvement', 'Average', 'Good', 'Excellent'],
+      default: '',
     },
 
     aiFeedback: {
