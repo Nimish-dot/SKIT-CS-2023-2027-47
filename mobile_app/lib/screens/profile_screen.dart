@@ -2,14 +2,55 @@ import 'package:flutter/material.dart';
 
 import '../models/athlete.dart';
 import '../services/session_service.dart';
+import 'change_password_screen.dart';
+import 'edit_profile_screen.dart';
 import 'login_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   final Athlete athlete;
 
   const ProfileScreen({super.key, required this.athlete});
 
-  Future<void> _confirmLogout(BuildContext context) async {
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  late Athlete _athlete;
+
+  @override
+  void initState() {
+    super.initState();
+    _athlete = widget.athlete;
+  }
+
+  Future<void> _editProfile() async {
+    final updated = await Navigator.push<Athlete>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EditProfileScreen(athlete: _athlete),
+      ),
+    );
+
+    if (updated == null || !mounted) return;
+
+    setState(() => _athlete = updated);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Profile updated')),
+    );
+  }
+
+  void _changePassword() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangePasswordScreen(athleteId: _athlete.id),
+      ),
+    );
+  }
+
+  Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -32,7 +73,7 @@ class ProfileScreen extends StatelessWidget {
 
     await SessionService.clear();
 
-    if (!context.mounted) return;
+    if (!mounted) return;
 
     Navigator.pushAndRemoveUntil(
       context,
@@ -43,6 +84,8 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final athlete = _athlete;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Athlete Profile')),
       body: SingleChildScrollView(
@@ -79,7 +122,7 @@ class ProfileScreen extends StatelessWidget {
             _InfoCard(
               icon: Icons.location_on_outlined,
               title: 'Location',
-              value: athlete.location,
+              value: athlete.location.isEmpty ? '-' : athlete.location,
             ),
             _InfoCard(
               icon: Icons.sports,
@@ -100,8 +143,28 @@ class ProfileScreen extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               height: 50,
+              child: FilledButton.icon(
+                onPressed: _editProfile,
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Edit Profile'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
               child: OutlinedButton.icon(
-                onPressed: () => _confirmLogout(context),
+                onPressed: _changePassword,
+                icon: const Icon(Icons.lock_reset),
+                label: const Text('Change Password'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: OutlinedButton.icon(
+                onPressed: _confirmLogout,
                 icon: const Icon(Icons.logout),
                 label: const Text('Logout'),
               ),
