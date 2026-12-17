@@ -76,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _changeTab(int index) {
+  Future<void> _changeTab(int index) async {
     setState(() {
       _currentIndex = index;
     });
@@ -102,13 +102,20 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       } else {
-        Navigator.push(
+        await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => ProfileScreen(athlete: _athlete!),
           ),
         );
+
+        // The profile may have been edited, so reload it (updates the greeting).
+        if (mounted) {
+          _loadAthlete();
+        }
       }
+
+      if (!mounted) return;
 
       setState(() {
         _currentIndex = 0;
