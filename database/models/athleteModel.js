@@ -46,6 +46,9 @@ const athleteSchema = new mongoose.Schema(
 // Fast lookups for leaderboard / filtering by sport
 athleteSchema.index({ sport: 1, performanceScore: -1 });
 
+// Leaderboard across all sports (best average first)
+athleteSchema.index({ performanceScore: -1, assessmentsCompleted: -1 });
+
 /**
  * Adds one completed assessment to the athlete's summary.
  * Runs as a single atomic update, so two assessments finishing at the same
@@ -76,4 +79,24 @@ athleteSchema.statics.applyAssessmentResult = function (athleteId, score) {
   ], { updatePipeline: true }); // Mongoose 9 needs this option for pipeline updates
 };
 
-module.exports = mongoose.model("Athlete", athleteSchema);
+/**
+ * Leaderboard query: athletes who completed at least one assessment,
+ * best average score first. Ties are broken by more completed assessments,
+ * then by who registered first, so the order is always the same.
+ *   sport: optional sport name (exact match), limit: number of athletes
+ * No email addresses are selected.
+ */
+athleteSchema.statics.getLeaderboard = function ({ sport = null, limit = 20 } = {}) {
+  const filter = { assessmentsCompleted: { $gt: 0 } };
+
+  if (sport) {
+    filter.sport = sport;
+  }
+
+  return this.find(filter)
+    .select("name sport location performanceScore assessmentsCompleted")
+    .sort({ performanceScore: -1, assessmentsCompleted: -1, createdAt: 1 })
+    .limit(limit);
+};
+
+module.exports = mongoose.model("Athlete", athleteSchema);4
