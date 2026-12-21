@@ -1,4 +1,3 @@
-
 const express = require('express');
 const cors = require('cors');
 
@@ -8,6 +7,7 @@ const performanceRoutes = require('./routes/performanceRoutes');
 const healthRoutes = require('./routes/healthRoutes');
 const athleteRoutes = require('./routes/athleteRoutes');
 const assessmentRoutes = require('./routes/assessmentRoutes');
+const leaderboardRoutes = require('./routes/leaderboardRoutes');
 
 const app = express();
 
@@ -20,6 +20,7 @@ app.use('/api/performance', performanceRoutes);
 app.use('/api', healthRoutes);
 app.use('/api/athletes', athleteRoutes);
 app.use('/api/assessments', assessmentRoutes);
+app.use('/api/leaderboard', leaderboardRoutes);
 
 // Root route
 app.get('/', (req, res) => {
