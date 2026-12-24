@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/athlete.dart';
 import '../services/session_service.dart';
+import 'assessment_history_screen.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import 'login_screen.dart';
@@ -38,6 +39,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Profile updated')),
+    );
+  }
+
+  void _openAssessments() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const AssessmentHistoryScreen()),
     );
   }
 
@@ -147,6 +155,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: _editProfile,
                 icon: const Icon(Icons.edit_outlined),
                 label: const Text('Edit Profile'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: OutlinedButton.icon(
+                onPressed: _openAssessments,
+                icon: const Icon(Icons.history),
+                label: const Text('My Assessments'),
               ),
             ),
             const SizedBox(height: 12),

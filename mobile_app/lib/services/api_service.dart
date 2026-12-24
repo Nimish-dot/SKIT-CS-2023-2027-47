@@ -195,6 +195,67 @@ class ApiService {
   }
 
   // ---------------------------------------------------------------
+  // Assessment history and leaderboard
+  // ---------------------------------------------------------------
+
+  /// The logged-in athlete's own assessments, newest first.
+  static Future<List<Map<String, dynamic>>> getMyAssessments() async {
+    final response = await http
+        .get(
+          Uri.parse('$baseUrl/assessments'),
+          headers: await _headers(auth: true),
+        )
+        .timeout(_timeout);
+
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw const AuthException('Session expired. Please login again.');
+    }
+
+    final data = _decode(response);
+
+    if (response.statusCode == 200 && data['success'] == true) {
+      final assessments = data['assessments'] as List<dynamic>;
+
+      return assessments
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+    }
+
+    throw Exception(data['message'] ?? 'Could not load your assessments');
+  }
+
+  /// Ranked athletes, best average score first. A null [sport] means all sports.
+  static Future<List<Map<String, dynamic>>> getLeaderboard({
+    String? sport,
+  }) async {
+    final query =
+        sport == null ? '' : '?sport=${Uri.encodeQueryComponent(sport)}';
+
+    final response = await http
+        .get(
+          Uri.parse('$baseUrl/leaderboard$query'),
+          headers: await _headers(auth: true),
+        )
+        .timeout(_timeout);
+
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw const AuthException('Session expired. Please login again.');
+    }
+
+    final data = _decode(response);
+
+    if (response.statusCode == 200 && data['success'] == true) {
+      final entries = data['leaderboard'] as List<dynamic>;
+
+      return entries
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+    }
+
+    throw Exception(data['message'] ?? 'Could not load the leaderboard');
+  }
+
+  // ---------------------------------------------------------------
   // Existing endpoints
   // ---------------------------------------------------------------
 
