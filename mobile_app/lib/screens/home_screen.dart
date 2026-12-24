@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../services/session_service.dart';
 import '../widgets/feature_card.dart';
 import '../widgets/sport_card.dart';
+import 'leaderboard_screen.dart';
 import 'login_screen.dart';
 import 'profile_screen.dart';
 import 'video_upload_screen.dart';
@@ -80,6 +81,20 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _currentIndex = index;
     });
+
+    if (index == 1) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const LeaderboardScreen()),
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _currentIndex = 0;
+      });
+      return;
+    }
 
     if (index == 2) {
       if (_athlete == null) {
